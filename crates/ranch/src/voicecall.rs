@@ -235,6 +235,12 @@ fn pick_voice_workflow(
                 continue;
             }
             let config = step.get("config").unwrap_or(&Value::Null);
+            // Router-mode steps are agent-agnostic by design (forge
+            // picks the project session per utterance), so they match
+            // whatever agent name the caller typed.
+            if config.get("mode").and_then(Value::as_str) == Some("router") {
+                return Some((id.to_string(), tts_rate_from_config(config)));
+            }
             let target = config.get("agent_id").and_then(Value::as_str).unwrap_or("");
             if target == agent.id {
                 return Some((id.to_string(), tts_rate_from_config(config)));
@@ -267,10 +273,14 @@ fn create_job(cfg: &MuleConfig, workflow_id: &str, model: Option<&str>) -> Strin
         eprintln!("error: failed to start the call job: {e}");
         std::process::exit(1);
     });
-    v.get("id")
-        .and_then(Value::as_str)
-        .map(str::to_string)
-        .unwrap_or_else(|| {
+    let id_of = |v: &Value| -> Option<String> {
+        v.get("id")
+            .or_else(|| v.get("data").and_then(|d| d.get("id")))
+            .and_then(Value::as_str)
+            .map(str::to_string)
+    };
+    // mule wraps some POST responses in {"data": …}; accept either shape.
+    id_of(&v).unwrap_or_else(|| {
             eprintln!("error: mule did not return a job id: {v}");
             std::process::exit(1);
         })
