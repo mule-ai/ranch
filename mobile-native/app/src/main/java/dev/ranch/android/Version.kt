@@ -11,8 +11,14 @@ import java.util.concurrent.TimeUnit
  * Local dev builds ("dev") skip the banner.
  */
 object Version {
-    /** Baked at build time via the RANCH_VERSION gradle env; "dev" locally. */
+    /** Baked at build time via the RANCH_VERSION gradle env; "dev" locally.
+     *  Local release builds (the norm since the Nov 9 CI cutover) fall back
+     *  to versionName — which lives in the same namespace as versions.json's
+     *  `version` field ("0.7.37"), so hand-built releases join the update
+     *  loop instead of silently opting out of the banner forever. */
     val own: String = BuildConfig.RANCH_VERSION
+        .takeIf { it.isNotEmpty() && it != "dev" }
+        ?: BuildConfig.VERSION_NAME
 
     data class Update(val latest: String, val apkUrl: String)
 
