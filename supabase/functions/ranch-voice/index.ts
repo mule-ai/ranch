@@ -218,6 +218,21 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
   }
 
+  // Quick chat (H6.6): ask-class Q&A + 👍/👎 confirm — thin proxies to
+  // mule /api/v1/ask[.confirm], which forwards to the forge message
+  // router. Rate-limited like jobs (it costs an LLM completion).
+  if (path === "/api/v1/ask" || path === "/api/v1/ask/confirm") {
+    if (!rateOk(uid, JOBS_PER_MIN)) return err(429, "rate limit");
+    try {
+      return await forwardHttp(req, gw.muleBase, path, [
+        "Authorization",
+        `Bearer ${gw.muleKey}`,
+      ]);
+    } catch (e) {
+      return err(502, `mule: ${String(e).slice(0, 120)}`);
+    }
+  }
+
   // the public base the call's WebSockets connect to (Supabase edge
   // cannot carry WS upgrades — verified: the platform rejects them with
   // a bare 502 even for a plain JSON response)
@@ -227,5 +242,5 @@ Deno.serve(async (req: Request): Promise<Response> => {
     });
   }
 
-  return err(404, "unknown route (this function proxies /v1/audio/*, GET /v1/models, /api/v1/jobs, /api/v1/workflows, GET /gateway)");
+  return err(404, "unknown route (this function proxies /v1/audio/*, GET /v1/models, /api/v1/jobs, /api/v1/ask, /api/v1/ask/confirm, /api/v1/workflows, GET /gateway)");
 });
