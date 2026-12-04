@@ -68,6 +68,15 @@ class AgentsActivity : Activity() {
         }
         bar.addView(back)
         bar.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f))
+        // H6.6: ⚡ quick chat — ask-class Q&A via the forge message
+        // router (mule /api/v1/ask); router picks the project, 👍/👎
+        // feeds the laya fit corpus. Global entry point, project-agnostic.
+        bar.addView(Button(this).apply {
+            text = "⚡"; contentDescription = "Quick chat"
+            setOnClickListener {
+                startActivity(Intent(this@AgentsActivity, QuickChatActivity::class.java))
+            }
+        })
         root.addView(bar)
 
         status = TextView(this).apply {
