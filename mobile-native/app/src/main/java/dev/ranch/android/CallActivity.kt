@@ -405,6 +405,7 @@ class CallActivity : Activity() {
         }
         if (arr == null) return resFail("list workflows: unexpected shape: ${wfs}")
         var firstErr: String? = null
+        var routerFallback: Pair<String, Int>? = null
         for (i in 0 until arr.length()) {
             val wf = arr.getJSONObject(i)
             val wfId = wf.optString("id")
@@ -417,13 +418,26 @@ class CallActivity : Activity() {
                 val st = list.getJSONObject(j)
                 if (st.optString("type") != "voice_call") continue
                 val cfg = st.optJSONObject("config") ?: continue
-                if (cfg.optString("agent_id") != agentId) continue
+                // Router-mode steps are agent-agnostic by design (forge
+                // picks the project session per utterance), so they match
+                // whatever agent the caller dialed from — same carve-out
+                // as the CLI's pick_voice_workflow.
+                if (cfg.optString("mode") != "router" &&
+                    cfg.optString("agent_id") != agentId
+                ) continue
                 val rate = cfg.optInt("tts_sample_rate", DEFAULT_TTS_RATE).takeIf {
                     it in 1..2_000_000
                 } ?: DEFAULT_TTS_RATE
+                if (cfg.optString("mode") == "router") {
+                    // Keep looking: an agent-specific voice_call workflow
+                    // wins; the router is the catch-all fallback.
+                    if (routerFallback == null) routerFallback = wfId to rate
+                    continue
+                }
                 return Result.success(wfId to rate)
             }
         }
+        if (routerFallback != null) return Result.success(routerFallback)
         if (firstErr != null && arr.length() == 0) return resFail(firstErr)
         return Result.success(null as Pair<String, Int>?)
     }
